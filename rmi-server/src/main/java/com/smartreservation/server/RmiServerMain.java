@@ -1,13 +1,16 @@
 package com.smartreservation.server;
 
 import com.smartreservation.common.rmi.HealthRemoteService;
+import com.smartreservation.common.rmi.ReservationRemoteService;
 import com.smartreservation.common.rmi.RmiNames;
+import com.smartreservation.server.db.Database;
 import com.smartreservation.server.rmi.HealthRemoteServiceImpl;
+import com.smartreservation.server.rmi.ReservationRemoteServiceImpl;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
 
-/** Phase 3 spike: starts an RMI registry and binds one remote object. */
+/** Starts the registry, creates the database schema, and binds the health and reservation services. */
 public final class RmiServerMain {
 
     private RmiServerMain() {
@@ -17,25 +20,30 @@ public final class RmiServerMain {
         int registryPort = Integer.getInteger("rmi.registry.port", 1099);
         int exportPort = Integer.getInteger("rmi.export.port", 1100);
 
-        // Address that clients are told to use when they call the stub. Must be set BEFORE exporting.
+        // Must be set BEFORE exporting: the address written into every stub clients receive.
         System.setProperty("java.rmi.server.hostname",
                 System.getProperty("java.rmi.server.hostname", "localhost"));
 
-        HealthRemoteServiceImpl implementation = new HealthRemoteServiceImpl();
+        Database.initSchema();
 
-        // 1. The registry: a small naming service that maps names to stubs.
+        HealthRemoteServiceImpl healthImpl = new HealthRemoteServiceImpl();
+        ReservationRemoteServiceImpl reservationImpl = new ReservationRemoteServiceImpl();
+
         Registry registry = LocateRegistry.createRegistry(registryPort);
+        HealthRemoteService healthStub =
+                (HealthRemoteService) UnicastRemoteObject.exportObject(healthImpl, exportPort);
+        ReservationRemoteService reservationStub =
+                (ReservationRemoteService) UnicastRemoteObject.exportObject(reservationImpl, exportPort);
 
-        // 2. Export: opens a listening port (fixed, so it works through firewalls) and creates the stub.
-        HealthRemoteService stub = (HealthRemoteService) UnicastRemoteObject.exportObject(implementation, exportPort);
-
-        // 3. Bind: publish the stub under a logical name.
-        registry.rebind(RmiNames.HEALTH_SERVICE, stub);
+        registry.rebind(RmiNames.HEALTH_SERVICE, healthStub);
+        registry.rebind(RmiNames.RESERVATION_SERVICE, reservationStub);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try {
                 registry.unbind(RmiNames.HEALTH_SERVICE);
-                UnicastRemoteObject.unexportObject(implementation, true);
+                registry.unbind(RmiNames.RESERVATION_SERVICE);
+                UnicastRemoteObject.unexportObject(healthImpl, true);
+                UnicastRemoteObject.unexportObject(reservationImpl, true);
                 UnicastRemoteObject.unexportObject(registry, true);
             } catch (Exception ignored) {
                 // shutting down anyway
@@ -43,7 +51,7 @@ public final class RmiServerMain {
         }));
 
         System.out.println("RMI registry on port " + registryPort + ", objects exported on port " + exportPort);
-        System.out.println("Bound '" + RmiNames.HEALTH_SERVICE + "'. Waiting for clients. Stop with the red square.");
+        System.out.println("Bound '" + RmiNames.HEALTH_SERVICE + "' and '" + RmiNames.RESERVATION_SERVICE + "'.");
         Thread.currentThread().join();
     }
 }
