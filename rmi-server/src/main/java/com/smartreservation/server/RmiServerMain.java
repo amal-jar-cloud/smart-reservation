@@ -2,15 +2,19 @@ package com.smartreservation.server;
 
 import com.smartreservation.common.rmi.HealthRemoteService;
 import com.smartreservation.common.rmi.ReservationRemoteService;
+import com.smartreservation.common.rmi.ResourceRemoteService;
 import com.smartreservation.common.rmi.RmiNames;
+import com.smartreservation.common.rmi.UserRemoteService;
 import com.smartreservation.server.db.Database;
 import com.smartreservation.server.rmi.HealthRemoteServiceImpl;
 import com.smartreservation.server.rmi.ReservationRemoteServiceImpl;
+import com.smartreservation.server.rmi.ResourceRemoteServiceImpl;
+import com.smartreservation.server.rmi.UserRemoteServiceImpl;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 import java.rmi.server.UnicastRemoteObject;
 
-/** Starts the registry, creates the database schema, and binds the health and reservation services. */
+/** Starts the registry, creates the database schema, and binds all RMI services. */
 public final class RmiServerMain {
 
     private RmiServerMain() {
@@ -28,22 +32,35 @@ public final class RmiServerMain {
 
         HealthRemoteServiceImpl healthImpl = new HealthRemoteServiceImpl();
         ReservationRemoteServiceImpl reservationImpl = new ReservationRemoteServiceImpl();
+        ResourceRemoteServiceImpl resourceImpl = new ResourceRemoteServiceImpl();
+        UserRemoteServiceImpl userImpl = new UserRemoteServiceImpl();
 
         Registry registry = LocateRegistry.createRegistry(registryPort);
+
         HealthRemoteService healthStub =
                 (HealthRemoteService) UnicastRemoteObject.exportObject(healthImpl, exportPort);
         ReservationRemoteService reservationStub =
                 (ReservationRemoteService) UnicastRemoteObject.exportObject(reservationImpl, exportPort);
+        ResourceRemoteService resourceStub =
+                (ResourceRemoteService) UnicastRemoteObject.exportObject(resourceImpl, exportPort);
+        UserRemoteService userStub =
+                (UserRemoteService) UnicastRemoteObject.exportObject(userImpl, exportPort);
 
         registry.rebind(RmiNames.HEALTH_SERVICE, healthStub);
         registry.rebind(RmiNames.RESERVATION_SERVICE, reservationStub);
+        registry.rebind(RmiNames.RESOURCE_SERVICE, resourceStub);
+        registry.rebind(RmiNames.USER_SERVICE, userStub);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             try {
                 registry.unbind(RmiNames.HEALTH_SERVICE);
                 registry.unbind(RmiNames.RESERVATION_SERVICE);
+                registry.unbind(RmiNames.RESOURCE_SERVICE);
+                registry.unbind(RmiNames.USER_SERVICE);
                 UnicastRemoteObject.unexportObject(healthImpl, true);
                 UnicastRemoteObject.unexportObject(reservationImpl, true);
+                UnicastRemoteObject.unexportObject(resourceImpl, true);
+                UnicastRemoteObject.unexportObject(userImpl, true);
                 UnicastRemoteObject.unexportObject(registry, true);
             } catch (Exception ignored) {
                 // shutting down anyway
@@ -51,7 +68,7 @@ public final class RmiServerMain {
         }));
 
         System.out.println("RMI registry on port " + registryPort + ", objects exported on port " + exportPort);
-        System.out.println("Bound '" + RmiNames.HEALTH_SERVICE + "' and '" + RmiNames.RESERVATION_SERVICE + "'.");
+        System.out.println("Bound reservation, resource, user and health services.");
         Thread.currentThread().join();
     }
 }

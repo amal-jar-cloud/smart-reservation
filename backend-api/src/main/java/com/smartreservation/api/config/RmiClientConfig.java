@@ -1,7 +1,9 @@
 package com.smartreservation.api.config;
 
 import com.smartreservation.client.ReservationClient;
+import com.smartreservation.client.ResourceClient;
 import com.smartreservation.client.RmiServiceLocator;
+import com.smartreservation.client.UserClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,8 +13,23 @@ import org.springframework.context.annotation.Configuration;
 public class RmiClientConfig {
 
     @Bean
-    ReservationClient reservationClient(@Value("${srms.rmi.host}") String host,
+    RmiServiceLocator rmiServiceLocator(@Value("${srms.rmi.host}") String host,
                                         @Value("${srms.rmi.port}") int port) {
-        return new ReservationClient(new RmiServiceLocator(host, port));
+        return new RmiServiceLocator(host, port);
+    }
+
+    @Bean
+    ReservationClient reservationClient(RmiServiceLocator locator) {
+        return new ReservationClient(locator);
+    }
+
+    @Bean
+    ResourceClient resourceClient(RmiServiceLocator locator) {
+        return new ResourceClient(locator);
+    }
+
+    @Bean
+    UserClient userClient(RmiServiceLocator locator) {
+        return new UserClient(locator);
     }
 }
