@@ -12,13 +12,18 @@
 
   <artifactId>messaging</artifactId>
   <name>messaging</name>
-  <description>JNDI lookup of JMS resources, JMS producer and consumer.</description>
+  <description>JNDI lookup of JMS resources, JMS publisher and durable subscriber (ActiveMQ Artemis).</description>
 
   <dependencies>
     <dependency>
       <groupId>com.smartreservation</groupId>
       <artifactId>common</artifactId>
       <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.artemis</groupId>
+      <artifactId>artemis-jakarta-client</artifactId>
+      <version>${artemis.version}</version>
     </dependency>
   </dependencies>
 </project>
