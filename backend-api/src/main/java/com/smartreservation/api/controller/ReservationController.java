@@ -1,11 +1,15 @@
 package com.smartreservation.api.controller;
 
 import com.smartreservation.api.dto.CreateReservationRequest;
+import com.smartreservation.api.security.AuthenticatedUser;
 import com.smartreservation.client.ReservationClient;
 import com.smartreservation.common.dto.CreateReservationCommand;
 import com.smartreservation.common.dto.ReservationDto;
 import com.smartreservation.common.enums.ReservationStatus;
+import com.smartreservation.common.exception.ForbiddenOperationException;
 import com.smartreservation.common.exception.SrmsException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -19,6 +23,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Who is acting always comes from the token. Users see and cancel only their own reservations;
+ * admins can act on any. Availability is public, so anyone can check a slot before logging in.
+ */
 @RestController
 @RequestMapping("/api/reservations")
 public class ReservationController {
@@ -34,23 +42,28 @@ public class ReservationController {
     }
 
     @PostMapping
-    public ResponseEntity<ReservationDto> create(@RequestBody CreateReservationRequest request)
-            throws SrmsException {
+    public ResponseEntity<ReservationDto> create(@Valid @RequestBody CreateReservationRequest request,
+                                                 HttpServletRequest http) throws SrmsException {
+        AuthenticatedUser user = AuthenticatedUser.from(http);
         ReservationDto created = reservations.create(new CreateReservationCommand(
-                request.userId(), request.resourceId(), request.startTime(), request.endTime(), request.purpose()));
+                user.userId(), request.resourceId(), request.startTime(), request.endTime(), request.purpose()));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @GetMapping("/{id}")
-    public ReservationDto get(@PathVariable long id) throws SrmsException {
-        return reservations.get(id);
+    public ReservationDto get(@PathVariable long id, HttpServletRequest http) throws SrmsException {
+        AuthenticatedUser user = AuthenticatedUser.from(http);
+        ReservationDto dto = reservations.get(id);
+        if (!user.isAdmin() && dto.userId() != user.userId()) {
+            throw new ForbiddenOperationException("You can only view your own reservations");
+        }
+        return dto;
     }
 
     @DeleteMapping("/{id}")
-    public ReservationDto cancel(@PathVariable long id,
-                                 @RequestParam long userId,
-                                 @RequestParam(defaultValue = "false") boolean admin) throws SrmsException {
-        return reservations.cancel(id, userId, admin);
+    public ReservationDto cancel(@PathVariable long id, HttpServletRequest http) throws SrmsException {
+        AuthenticatedUser user = AuthenticatedUser.from(http);
+        return reservations.cancel(id, user.userId(), user.isAdmin());
     }
 
     @GetMapping("/availability")
@@ -61,17 +74,18 @@ public class ReservationController {
                 reservations.isAvailable(resourceId, start, end));
     }
 
-    @GetMapping("/users/{userId}")
-    public List<ReservationDto> forUser(@PathVariable long userId,
-                                        @RequestParam(required = false) ReservationStatus status)
-            throws SrmsException {
-        return reservations.listForUser(userId, status);
+    @GetMapping("/mine")
+    public List<ReservationDto> mine(@RequestParam(required = false) ReservationStatus status,
+                                     HttpServletRequest http) throws SrmsException {
+        return reservations.listForUser(AuthenticatedUser.from(http).userId(), status);
     }
 
     @GetMapping("/by-resource/{resourceId}")
     public List<ReservationDto> forResource(@PathVariable long resourceId,
                                             @RequestParam Instant from,
-                                            @RequestParam Instant to) throws SrmsException {
+                                            @RequestParam Instant to,
+                                            HttpServletRequest http) throws SrmsException {
+        AuthenticatedUser.from(http);
         return reservations.listForResource(resourceId, from, to);
     }
 }

@@ -1,12 +1,12 @@
 package com.smartreservation.api.dto;
 
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 
-/** Temporary in 6A: userId comes from the body. In 6B it is taken from the JWT instead. */
+/** The user is NOT in this body: it comes from the JWT. */
 public record CreateReservationRequest(
-        long userId,
-        long resourceId,
-        Instant startTime,
-        Instant endTime,
+        @NotNull Long resourceId,
+        @NotNull Instant startTime,
+        @NotNull Instant endTime,
         String purpose) {
 }
