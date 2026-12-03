@@ -1,0 +1,7 @@
+server:
+  port: 8080
+
+srms:
+  rmi:
+    host: ${SRMS_RMI_HOST:localhost}
+    port: ${SRMS_RMI_PORT:1099}
