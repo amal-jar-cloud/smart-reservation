@@ -7,8 +7,12 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(100) NOT NULL,
     full_name     VARCHAR(150) NOT NULL,
     role          VARCHAR(20)  NOT NULL DEFAULT 'USER',
+    category      VARCHAR(20)  NOT NULL DEFAULT 'STUDENT',
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
+
+-- For databases created before categories existed.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS category VARCHAR(20) NOT NULL DEFAULT 'STUDENT';
 
 CREATE TABLE IF NOT EXISTS resources (
     id          BIGSERIAL PRIMARY KEY,
