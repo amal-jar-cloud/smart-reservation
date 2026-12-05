@@ -1,5 +1,6 @@
 package com.smartreservation.common.rmi;
 
+import com.smartreservation.common.dto.ActivityDto;
 import com.smartreservation.common.dto.CreateReservationCommand;
 import com.smartreservation.common.dto.ReservationDto;
 import com.smartreservation.common.dto.UpdateReservationCommand;
@@ -39,4 +40,10 @@ public interface ReservationRemoteService extends Remote {
 
     /** True if the resource is ACTIVE and has no confirmed reservation overlapping [start, end). */
     boolean checkAvailability(long resourceId, Instant start, Instant end) throws RemoteException, SrmsException;
+
+    /** Every reservation of every user, newest start first. For administrators. statusOrNull = all statuses. */
+    List<ReservationDto> listAll(ReservationStatus statusOrNull, int limit) throws RemoteException, SrmsException;
+
+    /** Latest bookings and cancellations. userIdOrNull = null returns everyone's activity. */
+    List<ActivityDto> recentActivity(Long userIdOrNull, int limit) throws RemoteException, SrmsException;
 }

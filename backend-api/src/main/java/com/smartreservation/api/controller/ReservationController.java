@@ -1,5 +1,6 @@
 package com.smartreservation.api.controller;
 
+import com.smartreservation.api.dto.BookingView;
 import com.smartreservation.api.dto.CreateReservationRequest;
 import com.smartreservation.api.security.AuthenticatedUser;
 import com.smartreservation.client.ReservationClient;
@@ -80,12 +81,15 @@ public class ReservationController {
         return reservations.listForUser(AuthenticatedUser.from(http).userId(), status);
     }
 
+    /** Confirmed bookings of one resource in a period. Names and purposes are hidden from other users. */
     @GetMapping("/by-resource/{resourceId}")
-    public List<ReservationDto> forResource(@PathVariable long resourceId,
-                                            @RequestParam Instant from,
-                                            @RequestParam Instant to,
-                                            HttpServletRequest http) throws SrmsException {
-        AuthenticatedUser.from(http);
-        return reservations.listForResource(resourceId, from, to);
+    public List<BookingView> forResource(@PathVariable long resourceId,
+                                         @RequestParam Instant from,
+                                         @RequestParam Instant to,
+                                         HttpServletRequest http) throws SrmsException {
+        AuthenticatedUser viewer = AuthenticatedUser.from(http);
+        return reservations.listForResource(resourceId, from, to).stream()
+                .map(d -> BookingView.of(d, viewer))
+                .toList();
     }
 }

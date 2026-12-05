@@ -1,5 +1,6 @@
 package com.smartreservation.server.rmi;
 
+import com.smartreservation.common.dto.ActivityDto;
 import com.smartreservation.common.dto.CreateReservationCommand;
 import com.smartreservation.common.dto.ReservationDto;
 import com.smartreservation.common.dto.UpdateReservationCommand;
@@ -77,5 +78,15 @@ public class ReservationRemoteServiceImpl implements ReservationRemoteService {
     @Override
     public boolean checkAvailability(long resourceId, Instant start, Instant end) throws SrmsException {
         return queries.checkAvailability(resourceId, start, end);
+    }
+
+    @Override
+    public List<ReservationDto> listAll(ReservationStatus statusOrNull, int limit) throws SrmsException {
+        return queries.listAll(statusOrNull, limit);
+    }
+
+    @Override
+    public List<ActivityDto> recentActivity(Long userIdOrNull, int limit) throws SrmsException {
+        return queries.recentActivity(userIdOrNull, limit);
     }
 }
