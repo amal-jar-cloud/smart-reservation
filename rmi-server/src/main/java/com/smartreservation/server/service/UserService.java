@@ -3,6 +3,7 @@ package com.smartreservation.server.service;
 import com.smartreservation.common.dto.RegisterUserCommand;
 import com.smartreservation.common.dto.UserCredentialsDto;
 import com.smartreservation.common.dto.UserDto;
+import com.smartreservation.common.enums.UserCategory;
 import com.smartreservation.common.enums.UserRole;
 import com.smartreservation.common.exception.InvalidRequestException;
 import com.smartreservation.common.exception.SrmsException;
@@ -27,12 +28,16 @@ public class UserService {
         }
         String email = cmd.email().trim().toLowerCase(Locale.ROOT);
         String fullName = cmd.fullName().trim();
+        UserCategory category = cmd.category() == null ? UserCategory.STUDENT : cmd.category();
+        // The role is never taken from the caller: every new account is a USER.
         try (Connection c = Database.connect();
              PreparedStatement ps = c.prepareStatement(
-                     "INSERT INTO users (email, password_hash, full_name) VALUES (?, ?, ?) RETURNING id, role")) {
+                     "INSERT INTO users (email, password_hash, full_name, category)"
+                             + " VALUES (?, ?, ?, ?) RETURNING id, role")) {
             ps.setString(1, email);
             ps.setString(2, cmd.passwordHash());
             ps.setString(3, fullName);
+            ps.setString(4, category.name());
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return new UserDto(rs.getLong("id"), email, fullName, UserRole.valueOf(rs.getString("role")));

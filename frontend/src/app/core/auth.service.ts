@@ -25,8 +25,8 @@ export class AuthService {
       .pipe(tap(r => this.save(r)));
   }
 
-  register(fullName: string, email: string, password: string) {
-    return this.http.post<AuthResponse>('/api/auth/register', { fullName, email, password })
+  register(fullName: string, email: string, password: string, category: string) {
+    return this.http.post<AuthResponse>('/api/auth/register', { fullName, email, password, category })
       .pipe(tap(r => this.save(r)));
   }
 

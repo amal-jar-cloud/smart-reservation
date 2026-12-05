@@ -27,3 +27,5 @@ export interface AuthResponse {
   fullName: string;
   role: string;
 }
+
+export type UserCategory = 'STUDENT' | 'STAFF' | 'ADMINISTRATION';

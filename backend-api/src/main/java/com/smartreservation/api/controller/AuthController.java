@@ -10,6 +10,7 @@ import com.smartreservation.client.UserClient;
 import com.smartreservation.common.dto.RegisterUserCommand;
 import com.smartreservation.common.dto.UserCredentialsDto;
 import com.smartreservation.common.dto.UserDto;
+import com.smartreservation.common.enums.UserRole;
 import com.smartreservation.common.exception.SrmsException;
 import com.smartreservation.common.exception.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,7 +44,7 @@ public class AuthController {
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) throws SrmsException {
         String email = normalise(request.email());
         UserDto created = users.register(new RegisterUserCommand(
-                email, passwordEncoder.encode(request.password()), request.fullName().trim()));
+                email, passwordEncoder.encode(request.password()), request.fullName().trim(), request.category()));
         return response(created.id(), created.email(), created.fullName(), created.role().name());
     }
 
@@ -68,8 +69,7 @@ public class AuthController {
     }
 
     private AuthResponse response(long id, String email, String fullName, String role) {
-        return new AuthResponse(jwt.issue(id, email, com.smartreservation.common.enums.UserRole.valueOf(role)),
-                id, email, fullName, role);
+        return new AuthResponse(jwt.issue(id, email, UserRole.valueOf(role)), id, email, fullName, role);
     }
 
     private static String normalise(String email) {

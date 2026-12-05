@@ -12,6 +12,13 @@ import { errorText } from '../core/errors';
       <h2>Create an account</h2>
       <label>Full name <input [(ngModel)]="fullName" /></label>
       <label>Email <input type="email" [(ngModel)]="email" /></label>
+      <label>I am a
+        <select [(ngModel)]="category">
+          <option value="STUDENT">Student</option>
+          <option value="STAFF">Staff (teacher or researcher)</option>
+          <option value="ADMINISTRATION">Administration</option>
+        </select>
+      </label>
       <label>Password (8 characters or more) <input type="password" [(ngModel)]="password" /></label>
       <label>Confirm password <input type="password" [(ngModel)]="confirm" /></label>
       @if (error()) { <p class="error-text">{{ error() }}</p> }
@@ -26,6 +33,7 @@ export class RegisterComponent {
 
   fullName = '';
   email = '';
+  category = 'STUDENT';
   password = '';
   confirm = '';
   error = signal('');
@@ -39,7 +47,7 @@ export class RegisterComponent {
 
     this.busy.set(true);
     this.error.set('');
-    this.auth.register(this.fullName.trim(), this.email.trim(), this.password).subscribe({
+    this.auth.register(this.fullName.trim(), this.email.trim(), this.password, this.category).subscribe({
       next: () => this.router.navigateByUrl('/reservations'),
       error: e => {
         this.busy.set(false);
