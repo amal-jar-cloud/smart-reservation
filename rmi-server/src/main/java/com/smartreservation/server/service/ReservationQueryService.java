@@ -1,5 +1,6 @@
 package com.smartreservation.server.service;
 
+import com.smartreservation.common.dto.ActivityDto;
 import com.smartreservation.common.dto.ReservationDto;
 import com.smartreservation.common.enums.ReservationStatus;
 import com.smartreservation.common.exception.ForbiddenOperationException;
@@ -75,6 +76,49 @@ public class ReservationQueryService {
         }
     }
 
+    /** Every reservation of every user. The limit is capped, so one call cannot dump the whole table. */
+    public List<ReservationDto> listAll(ReservationStatus status, int limit) throws SrmsException {
+        String statusName = status == null ? null : status.name();
+        try (Connection c = Database.connect()) {
+            return query(c, SELECT_RESERVATION
+                    + " WHERE (?::text IS NULL OR r.status = ?) ORDER BY r.start_time DESC LIMIT ?",
+                    statusName, statusName, clamp(limit));
+        } catch (SQLException e) {
+            throw new SrmsException("Database error: " + e.getMessage());
+        }
+    }
+
+    /** Newest bookings and cancellations first. userId = null means every user. */
+    public List<ActivityDto> recentActivity(Long userId, int limit) throws SrmsException {
+        try (Connection c = Database.connect();
+             PreparedStatement ps = c.prepareStatement("""
+                     SELECT r.id, res.name AS resource_name, u.full_name AS user_name, r.status, r.updated_at
+                     FROM reservations r
+                     JOIN resources res ON res.id = r.resource_id
+                     JOIN users u ON u.id = r.user_id
+                     WHERE (?::bigint IS NULL OR r.user_id = ?)
+                     ORDER BY r.updated_at DESC
+                     LIMIT ?""")) {
+            ps.setObject(1, userId);
+            ps.setObject(2, userId);
+            ps.setInt(3, clamp(limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                List<ActivityDto> result = new ArrayList<>();
+                while (rs.next()) {
+                    result.add(new ActivityDto(
+                            rs.getLong("id"),
+                            rs.getString("resource_name"),
+                            rs.getString("user_name"),
+                            ReservationStatus.valueOf(rs.getString("status")),
+                            rs.getObject("updated_at", OffsetDateTime.class).toInstant()));
+                }
+                return result;
+            }
+        } catch (SQLException e) {
+            throw new SrmsException("Database error: " + e.getMessage());
+        }
+    }
+
     /** True if the resource is ACTIVE and has no confirmed reservation overlapping [start, end). */
     public boolean checkAvailability(long resourceId, Instant start, Instant end) throws SrmsException {
         try (Connection c = Database.connect()) {
@@ -126,7 +170,7 @@ public class ReservationQueryService {
                     }
                 }
                 try (PreparedStatement ps = c.prepareStatement(
-                        "UPDATE reservations SET status = 'CANCELLED' WHERE id = ?")) {
+                        "UPDATE reservations SET status = 'CANCELLED', updated_at = now() WHERE id = ?")) {
                     ps.setLong(1, id);
                     ps.executeUpdate();
                 }
@@ -140,6 +184,10 @@ public class ReservationQueryService {
         } catch (SQLException e) {
             throw new SrmsException("Database error: " + e.getMessage());
         }
+    }
+
+    private static int clamp(int limit) {
+        return Math.max(1, Math.min(limit, 500));
     }
 
     private static ReservationDto loadById(Connection c, long id) throws SQLException {

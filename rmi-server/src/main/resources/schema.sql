@@ -41,3 +41,5 @@ CREATE TABLE IF NOT EXISTS reservations (
         tstzrange(start_time, end_time) WITH &&
     ) WHERE (status = 'CONFIRMED')
 );
+-- When a reservation was last booked or cancelled. Feeds the activity feed.
+ALTER TABLE reservations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
