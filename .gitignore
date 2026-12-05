@@ -15,6 +15,8 @@ frontend/.angular/
 # Environment and secrets
 .env
 *.log
+# Scratch request bodies for curl tests, never commit them
+/*.json
 
 # OS
 .DS_Store

@@ -12,7 +12,7 @@
 
   <artifactId>rmi-server</artifactId>
   <name>rmi-server</name>
-  <description>Core domain service: RMI remote objects, JPA, PostgreSQL, event publishing.</description>
+  <description>Core domain service: RMI remote objects, PostgreSQL (JDBC), reservation rules.</description>
 
   <dependencies>
     <dependency>
@@ -24,6 +24,10 @@
       <groupId>com.smartreservation</groupId>
       <artifactId>messaging</artifactId>
       <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
     </dependency>
   </dependencies>
 </project>

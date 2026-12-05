@@ -24,7 +24,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <spring-boot.version>4.1.2</spring-boot.version>
-    <artemis.version>2.57.0</artemis.version>
+    <artemis.version>2.53.0</artemis.version>
   </properties>
 
   <dependencyManagement>
@@ -60,5 +60,15 @@
         </plugin>
       </plugins>
     </pluginManagement>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <parameters>true</parameters>
+        </configuration>
+      </plugin>
+    </plugins>
   </build>
 </project>

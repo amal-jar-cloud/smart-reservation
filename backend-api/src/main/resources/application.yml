@@ -1,0 +1,11 @@
+server:
+  port: 8080
+
+srms:
+  rmi:
+    host: ${SRMS_RMI_HOST:localhost}
+    port: ${SRMS_RMI_PORT:1099}
+  jwt:
+    # Override with the SRMS_JWT_SECRET environment variable. HS256 needs at least 32 bytes.
+    secret: ${SRMS_JWT_SECRET:dev-only-secret-change-me-to-at-least-32-bytes}
+    expiration-minutes: 60
