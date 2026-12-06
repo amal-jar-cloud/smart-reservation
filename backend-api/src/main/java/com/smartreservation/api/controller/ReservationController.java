@@ -1,5 +1,6 @@
 package com.smartreservation.api.controller;
 
+import com.smartreservation.api.dto.BookingView;
 import com.smartreservation.api.dto.CreateReservationRequest;
 import com.smartreservation.api.security.AuthenticatedUser;
 import com.smartreservation.client.ReservationClient;
@@ -46,7 +47,8 @@ public class ReservationController {
                                                  HttpServletRequest http) throws SrmsException {
         AuthenticatedUser user = AuthenticatedUser.from(http);
         ReservationDto created = reservations.create(new CreateReservationCommand(
-                user.userId(), request.resourceId(), request.startTime(), request.endTime(), request.purpose()));
+                user.userId(), request.resourceId(), request.startTime(), request.endTime(), request.purpose(),
+                seatsOrDefault(request.seats())));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -66,6 +68,22 @@ public class ReservationController {
         return reservations.cancel(id, user.userId(), user.isAdmin());
     }
 
+    /** Answer to GET /free-seats. */
+    public record FreeSeatsResponse(long resourceId, Instant start, Instant end, int freeSeats) {
+    }
+
+    /** Seats still free for a period. Public, like availability. */
+    @GetMapping("/free-seats")
+    public FreeSeatsResponse freeSeats(@RequestParam long resourceId,
+                                       @RequestParam Instant start,
+                                       @RequestParam Instant end) throws SrmsException {
+        return new FreeSeatsResponse(resourceId, start, end, reservations.freeSeats(resourceId, start, end));
+    }
+
+    private static int seatsOrDefault(Integer seats) {
+        return seats == null ? 1 : seats;
+    }
+
     @GetMapping("/availability")
     public AvailabilityResponse availability(@RequestParam long resourceId,
                                              @RequestParam Instant start,
@@ -80,12 +98,15 @@ public class ReservationController {
         return reservations.listForUser(AuthenticatedUser.from(http).userId(), status);
     }
 
+    /** Confirmed bookings of one resource in a period. Names and purposes are hidden from other users. */
     @GetMapping("/by-resource/{resourceId}")
-    public List<ReservationDto> forResource(@PathVariable long resourceId,
-                                            @RequestParam Instant from,
-                                            @RequestParam Instant to,
-                                            HttpServletRequest http) throws SrmsException {
-        AuthenticatedUser.from(http);
-        return reservations.listForResource(resourceId, from, to);
+    public List<BookingView> forResource(@PathVariable long resourceId,
+                                         @RequestParam Instant from,
+                                         @RequestParam Instant to,
+                                         HttpServletRequest http) throws SrmsException {
+        AuthenticatedUser viewer = AuthenticatedUser.from(http);
+        return reservations.listForResource(resourceId, from, to).stream()
+                .map(d -> BookingView.of(d, viewer))
+                .toList();
     }
 }

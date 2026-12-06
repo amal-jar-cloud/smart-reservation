@@ -50,7 +50,7 @@ public final class ReservationClientMain {
                     + service.checkAvailability(resourceId, start, end));
 
             CreateReservationCommand command =
-                    new CreateReservationCommand(userId, resourceId, start, end, "Booked via RMI client");
+                    new CreateReservationCommand(userId, resourceId, start, end, "Booked via RMI client", 1);
 
             ReservationDto first = service.createReservation(command);
             System.out.println("Created reservation #" + first.id() + " at " + first.startTime());

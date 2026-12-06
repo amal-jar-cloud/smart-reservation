@@ -48,7 +48,7 @@ export class RegisterComponent {
     this.busy.set(true);
     this.error.set('');
     this.auth.register(this.fullName.trim(), this.email.trim(), this.password, this.category).subscribe({
-      next: () => this.router.navigateByUrl('/reservations'),
+      next: () => this.router.navigateByUrl('/dashboard'),
       error: e => {
         this.busy.set(false);
         this.error.set(errorText(e));

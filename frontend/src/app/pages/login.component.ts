@@ -34,7 +34,7 @@ export class LoginComponent {
     this.auth.login(this.email, this.password).subscribe({
       next: () => {
         const back = this.route.snapshot.queryParamMap.get('returnUrl');
-        this.router.navigateByUrl(back ?? (this.auth.isAdmin() ? '/admin' : '/reservations'));
+        this.router.navigateByUrl(back ?? '/dashboard');
       },
       error: e => {
         this.busy.set(false);
