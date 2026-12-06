@@ -20,13 +20,10 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Business rules for reservations. Thread-safe: no mutable fields, and every call
- * uses its own database connection and transaction.
+ * Business rules for reservations. Thread-safe: no mutable fields, and every call uses its own
+ * connection and transaction. Capacity is enforced here, under a row lock on the resource.
  */
 public class ReservationService {
-
-    /** PostgreSQL SQLSTATE for an exclusion constraint violation. */
-    private static final String EXCLUSION_VIOLATION = "23P01";
 
     public ReservationDto createReservation(CreateReservationCommand cmd) throws SrmsException {
         validate(cmd);
@@ -38,10 +35,6 @@ public class ReservationService {
                 return created;
             } catch (SQLException e) {
                 c.rollback();
-                // Layer 2: the database itself refused an overlap that the code check missed.
-                if (EXCLUSION_VIOLATION.equals(e.getSQLState())) {
-                    throw new ReservationConflictException("Resource is already reserved in this period");
-                }
                 throw new SrmsException("Database error: " + e.getMessage());
             } catch (SrmsException e) {
                 c.rollback();
@@ -52,14 +45,34 @@ public class ReservationService {
         }
     }
 
+    /** Seats still free for [start, end). Zero if the resource is not ACTIVE. */
+    public int freeSeats(long resourceId, Instant start, Instant end) throws SrmsException {
+        try (Connection c = Database.connect();
+             PreparedStatement ps = c.prepareStatement("SELECT status, capacity FROM resources WHERE id = ?")) {
+            ps.setLong(1, resourceId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new ResourceNotFoundException("Resource " + resourceId + " does not exist");
+                }
+                if (!"ACTIVE".equals(rs.getString("status"))) {
+                    return 0;
+                }
+                int capacity = rs.getInt("capacity");
+                return Math.max(0, capacity - seatsTaken(c, resourceId, start, end));
+            }
+        } catch (SQLException e) {
+            throw new SrmsException("Database error: " + e.getMessage());
+        }
+    }
+
     private ReservationDto insertIfFree(Connection c, CreateReservationCommand cmd)
             throws SQLException, SrmsException {
 
-        // Step 1 (layer 1): lock the resource row. Other bookings of THIS resource wait here
-        // until we commit. Bookings of other resources are not affected.
+        // Step 1: lock the resource row. Bookings of THIS resource queue here until we commit.
         String resourceName = null;
+        int capacity = 0;
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT name, status FROM resources WHERE id = ? FOR UPDATE")) {
+                "SELECT name, status, capacity FROM resources WHERE id = ? FOR UPDATE")) {
             ps.setLong(1, cmd.resourceId());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
@@ -69,6 +82,7 @@ public class ReservationService {
                     throw new ResourceUnavailableException("Resource is not active");
                 }
                 resourceName = rs.getString("name");
+                capacity = rs.getInt("capacity");
             }
         }
 
@@ -84,34 +98,26 @@ public class ReservationService {
             }
         }
 
-        // Step 3: overlap check. Because the lock is held, this sees every committed booking.
-        try (PreparedStatement ps = c.prepareStatement("""
-                SELECT count(*) FROM reservations
-                WHERE resource_id = ?
-                  AND status = 'CONFIRMED'
-                  AND tstzrange(start_time, end_time) && tstzrange(?::timestamptz, ?::timestamptz)""")) {
-            ps.setLong(1, cmd.resourceId());
-            ps.setObject(2, toOffset(cmd.startTime()));
-            ps.setObject(3, toOffset(cmd.endTime()));
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                if (rs.getLong(1) > 0) {
-                    throw new ReservationConflictException("Resource is already reserved in this period");
-                }
-            }
+        // Step 3: capacity check. The lock is held, so this sees every committed booking.
+        int free = capacity - seatsTaken(c, cmd.resourceId(), cmd.startTime(), cmd.endTime());
+        if (cmd.seats() > free) {
+            throw new ReservationConflictException(free <= 0
+                    ? "This resource is full for this period"
+                    : "Only " + free + " seat(s) left for this period, you asked for " + cmd.seats());
         }
 
         // Step 4: insert and return the generated id.
         long id;
         try (PreparedStatement ps = c.prepareStatement("""
-                INSERT INTO reservations (resource_id, user_id, start_time, end_time, status, purpose)
-                VALUES (?, ?, ?, ?, 'CONFIRMED', ?)
+                INSERT INTO reservations (resource_id, user_id, start_time, end_time, status, purpose, seats)
+                VALUES (?, ?, ?, ?, 'CONFIRMED', ?, ?)
                 RETURNING id""")) {
             ps.setLong(1, cmd.resourceId());
             ps.setLong(2, cmd.userId());
             ps.setObject(3, toOffset(cmd.startTime()));
             ps.setObject(4, toOffset(cmd.endTime()));
             ps.setString(5, cmd.purpose());
+            ps.setInt(6, cmd.seats());
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 id = rs.getLong(1);
@@ -130,6 +136,22 @@ public class ReservationService {
                 cmd.purpose());
     }
 
+    /** Sum of seats of confirmed bookings that overlap [start, end). */
+    private static int seatsTaken(Connection c, long resourceId, Instant start, Instant end) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("""
+                SELECT COALESCE(SUM(seats), 0) FROM reservations
+                WHERE resource_id = ? AND status = 'CONFIRMED'
+                  AND tstzrange(start_time, end_time) && tstzrange(?::timestamptz, ?::timestamptz)""")) {
+            ps.setLong(1, resourceId);
+            ps.setObject(2, toOffset(start));
+            ps.setObject(3, toOffset(end));
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
+    }
+
     private static void validate(CreateReservationCommand cmd) throws InvalidReservationException {
         if (cmd.startTime() == null || cmd.endTime() == null) {
             throw new InvalidReservationException("Start and end time are required");
@@ -140,9 +162,11 @@ public class ReservationService {
         if (cmd.startTime().isBefore(Instant.now().truncatedTo(ChronoUnit.SECONDS))) {
             throw new InvalidReservationException("Cannot reserve a time in the past");
         }
+        if (cmd.seats() < 1) {
+            throw new InvalidReservationException("Seats must be at least 1");
+        }
     }
 
-    /** JDBC sends OffsetDateTime as timestamptz, so the database compares real instants. */
     private static OffsetDateTime toOffset(Instant instant) {
         return instant.atOffset(ZoneOffset.UTC);
     }

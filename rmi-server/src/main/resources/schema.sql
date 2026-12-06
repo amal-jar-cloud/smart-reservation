@@ -11,7 +11,6 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 
--- For databases created before categories existed.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS category VARCHAR(20) NOT NULL DEFAULT 'STUDENT';
 
 CREATE TABLE IF NOT EXISTS resources (
@@ -33,13 +32,19 @@ CREATE TABLE IF NOT EXISTS reservations (
     status      VARCHAR(20)  NOT NULL DEFAULT 'CONFIRMED',
     purpose     TEXT,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
-    CHECK (end_time > start_time),
-    -- Last line of defence: two CONFIRMED reservations of one resource can never overlap.
-    -- The range is half-open [start, end), so back-to-back bookings are allowed.
-    CONSTRAINT no_double_booking EXCLUDE USING gist (
-        resource_id WITH =,
-        tstzrange(start_time, end_time) WITH &&
-    ) WHERE (status = 'CONFIRMED')
+    CHECK (end_time > start_time)
 );
+
 -- When a reservation was last booked or cancelled. Feeds the activity feed.
 ALTER TABLE reservations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+-- Seats taken by one booking. A shared resource can hold several bookings at once, up to its capacity.
+ALTER TABLE reservations ADD COLUMN IF NOT EXISTS seats INT NOT NULL DEFAULT 1;
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'seats_positive') THEN
+        ALTER TABLE reservations ADD CONSTRAINT seats_positive CHECK (seats > 0);
+    END IF;
+END $$;
+
+-- Replaced by the seat count in code: the exclusion constraint would forbid any shared booking.
+ALTER TABLE reservations DROP CONSTRAINT IF EXISTS no_double_booking;
