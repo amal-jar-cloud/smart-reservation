@@ -6,6 +6,11 @@ export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./pages/login.component').then(m => m.LoginComponent) },
   { path: 'register', loadComponent: () => import('./pages/register.component').then(m => m.RegisterComponent) },
   {
+    path: 'dashboard',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/dashboard.component').then(m => m.DashboardComponent),
+  },
+  {
     path: 'reservations',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/my-reservations.component').then(m => m.MyReservationsComponent),
