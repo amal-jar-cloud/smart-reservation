@@ -44,6 +44,10 @@ public final class ReservationClient {
         return stub.call(s -> s.checkAvailability(resourceId, start, end));
     }
 
+    public int freeSeats(long resourceId, Instant start, Instant end) throws SrmsException {
+        return stub.call(s -> s.freeSeats(resourceId, start, end));
+    }
+
     public List<ReservationDto> listAll(ReservationStatus statusOrNull, int limit) throws SrmsException {
         return stub.call(s -> s.listAll(statusOrNull, limit));
     }

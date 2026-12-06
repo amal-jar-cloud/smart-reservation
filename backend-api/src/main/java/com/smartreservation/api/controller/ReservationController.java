@@ -47,7 +47,8 @@ public class ReservationController {
                                                  HttpServletRequest http) throws SrmsException {
         AuthenticatedUser user = AuthenticatedUser.from(http);
         ReservationDto created = reservations.create(new CreateReservationCommand(
-                user.userId(), request.resourceId(), request.startTime(), request.endTime(), request.purpose()));
+                user.userId(), request.resourceId(), request.startTime(), request.endTime(), request.purpose(),
+                seatsOrDefault(request.seats())));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -65,6 +66,22 @@ public class ReservationController {
     public ReservationDto cancel(@PathVariable long id, HttpServletRequest http) throws SrmsException {
         AuthenticatedUser user = AuthenticatedUser.from(http);
         return reservations.cancel(id, user.userId(), user.isAdmin());
+    }
+
+    /** Answer to GET /free-seats. */
+    public record FreeSeatsResponse(long resourceId, Instant start, Instant end, int freeSeats) {
+    }
+
+    /** Seats still free for a period. Public, like availability. */
+    @GetMapping("/free-seats")
+    public FreeSeatsResponse freeSeats(@RequestParam long resourceId,
+                                       @RequestParam Instant start,
+                                       @RequestParam Instant end) throws SrmsException {
+        return new FreeSeatsResponse(resourceId, start, end, reservations.freeSeats(resourceId, start, end));
+    }
+
+    private static int seatsOrDefault(Integer seats) {
+        return seats == null ? 1 : seats;
     }
 
     @GetMapping("/availability")

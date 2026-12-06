@@ -80,6 +80,7 @@ const ICONS: Record<string, string> = {
       <section class="card" id="booking">
         <h2>Book {{ r.name }}</h2>
 
+        @if (freeNow() !== null) { <p class="muted">Seats free in the next hour: <strong>{{ freeNow() }}</strong></p> }
         <h3>Already booked (next 30 days)</h3>
         @if (slots().length === 0) {
           <p class="muted">Nothing booked yet. This resource is free.</p>
@@ -97,6 +98,7 @@ const ICONS: Record<string, string> = {
         <div class="form-row">
           <label>From <input type="datetime-local" [(ngModel)]="start" /></label>
           <label>To <input type="datetime-local" [(ngModel)]="end" /></label>
+          <label>Seats <input type="number" min="1" [(ngModel)]="seats" /></label>
           <label class="grow">Purpose <input [(ngModel)]="purpose" placeholder="e.g. Team meeting" /></label>
         </div>
         <button class="primary" [disabled]="busy()" (click)="book()">
@@ -113,6 +115,7 @@ export class CatalogueComponent {
   resources = signal<Resource[]>([]);
   selected = signal<Resource | null>(null);
   slots = signal<BookingView[]>([]);
+  freeNow = signal<number | null>(null);
   message = signal('');
   isError = signal(false);
   busy = signal(false);
@@ -137,6 +140,7 @@ export class CatalogueComponent {
   start = '';
   end = '';
   purpose = '';
+  seats = 1;
 
   constructor() {
     timer(0, 5000)
@@ -201,6 +205,7 @@ export class CatalogueComponent {
       startTime: s.toISOString(),
       endTime: e.toISOString(),
       purpose: this.purpose,
+      seats: this.seats,
     }).subscribe({
       next: b => {
         this.busy.set(false);
@@ -219,6 +224,11 @@ export class CatalogueComponent {
     const from = new Date();
     const to = new Date();
     to.setDate(to.getDate() + 30);
+    const hourLater = new Date(from.getTime() + 3600000);
+    this.api.freeSeats(resourceId, from.toISOString(), hourLater.toISOString()).subscribe({
+      next: r => this.freeNow.set(r.freeSeats),
+      error: () => this.freeNow.set(null),
+    });
     this.api.resourceBookings(resourceId, from.toISOString(), to.toISOString()).subscribe({
       next: list => this.slots.set(list),
       error: () => this.slots.set([]),

@@ -41,6 +41,9 @@ public interface ReservationRemoteService extends Remote {
     /** True if the resource is ACTIVE and has no confirmed reservation overlapping [start, end). */
     boolean checkAvailability(long resourceId, Instant start, Instant end) throws RemoteException, SrmsException;
 
+    /** Seats still free for [start, end). Zero if the resource is not ACTIVE. */
+    int freeSeats(long resourceId, Instant start, Instant end) throws RemoteException, SrmsException;
+
     /** Every reservation of every user, newest start first. For administrators. statusOrNull = all statuses. */
     List<ReservationDto> listAll(ReservationStatus statusOrNull, int limit) throws RemoteException, SrmsException;
 

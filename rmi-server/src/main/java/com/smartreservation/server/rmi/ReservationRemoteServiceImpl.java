@@ -77,7 +77,12 @@ public class ReservationRemoteServiceImpl implements ReservationRemoteService {
 
     @Override
     public boolean checkAvailability(long resourceId, Instant start, Instant end) throws SrmsException {
-        return queries.checkAvailability(resourceId, start, end);
+        return booking.freeSeats(resourceId, start, end) > 0;
+    }
+
+    @Override
+    public int freeSeats(long resourceId, Instant start, Instant end) throws SrmsException {
+        return booking.freeSeats(resourceId, start, end);
     }
 
     @Override
